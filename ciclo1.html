@@ -1,0 +1,1335 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Ciclo Atmosférico — Día y Noche</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #050814;
+      user-select: none;
+    }
+
+    .font-mono-num {
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Slider personalizado */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.22);
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #ffffff;
+      box-shadow: 0 0 12px rgba(255, 255, 255, 0.8), 0 2px 6px rgba(0, 0, 0, 0.4);
+      cursor: grab;
+      transition: transform 0.15s ease;
+    }
+
+    input[type="range"]::-webkit-slider-thumb:active {
+      transform: scale(1.18);
+      cursor: grabbing;
+    }
+
+    input[type="range"]::-moz-range-thumb {
+      width: 20px;
+      height: 20px;
+      border: none;
+      border-radius: 50%;
+      background: #ffffff;
+      box-shadow: 0 0 12px rgba(255, 255, 255, 0.8), 0 2px 6px rgba(0, 0, 0, 0.4);
+      cursor: grab;
+    }
+
+    /* Input time limpio */
+    input[type="time"] {
+      color-scheme: dark;
+    }
+    input[type="time"]::-webkit-calendar-picker-indicator {
+      filter: invert(1);
+      opacity: 0.7;
+      cursor: pointer;
+    }
+
+    /* Glassmorphism refinado */
+    .glass-panel {
+      background: rgba(12, 18, 34, 0.56);
+      backdrop-filter: blur(18px) saturate(140%);
+      -webkit-backdrop-filter: blur(18px) saturate(140%);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+    }
+
+    .glass-pill {
+      background: rgba(12, 18, 34, 0.48);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+
+    /* Animaciones suaves */
+    @keyframes pulseSlow {
+      0%, 100% { transform: scale(1); opacity: 0.85; }
+      50% { transform: scale(1.06); opacity: 1; }
+    }
+
+    .sun-corona {
+      animation: pulseSlow 6s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body class="relative text-white">
+
+  <!-- =====================================================================
+       LIENZO PRINCIPAL DEL CIELO Y ESCENA ATMOSFÉRICA
+       ===================================================================== -->
+  <main id="scene" class="relative w-full h-full overflow-hidden">
+
+    <!-- 1. Gradiente dinámico del cielo -->
+    <div id="sky-gradient" class="absolute inset-0 transition-colors duration-75"></div>
+
+    <!-- 2. Resplandor atmosférico del horizonte (scattering solar/lunar) -->
+    <div id="horizon-glow" class="absolute inset-0 pointer-events-none"></div>
+
+    <!-- 3. Canvas de Estrellas, Vía Láctea y Estrellas Fugaces -->
+    <canvas id="stars-canvas" class="absolute inset-0 w-full h-full pointer-events-none"></canvas>
+
+    <!-- 4. Capa de Astros (Sol y Luna) sobre el horizonte -->
+    <div id="celestial-layer" class="absolute inset-0 pointer-events-none overflow-hidden">
+      
+      <!-- SOL -->
+      <div id="sun-wrapper" class="absolute -translate-x-1/2 -translate-y-1/2 will-change-transform" style="left: 50%; top: 50%;">
+        <!-- Halo exterior difuso -->
+        <div id="sun-outer-halo" class="absolute -inset-24 rounded-full pointer-events-none sun-corona"
+             style="background: radial-gradient(circle, rgba(255,230,150,0.45) 0%, rgba(255,180,80,0.12) 45%, rgba(255,140,40,0) 72%);"></div>
+        <!-- Rayos solares SVG sutiles -->
+        <svg id="sun-rays" class="absolute -inset-16 w-48 h-48 opacity-40 pointer-events-none" viewBox="0 0 200 200">
+          <defs>
+            <radialGradient id="rayGrad" cx="50%" cy="50%" r="50%">
+              <stop offset="20%" stop-color="#FFF7D6" stop-opacity="0.9"/>
+              <stop offset="100%" stop-color="#FFB74D" stop-opacity="0"/>
+            </radialGradient>
+          </defs>
+          <g stroke="url(#rayGrad)" stroke-width="1.5" stroke-linecap="round">
+            <line x1="100" y1="6" x2="100" y2="34"/>
+            <line x1="100" y1="166" x2="100" y2="194"/>
+            <line x1="6" y1="100" x2="34" y2="100"/>
+            <line x1="166" y1="100" x2="194" y2="100"/>
+            <line x1="33" y1="33" x2="53" y2="53"/>
+            <line x1="147" y1="147" x2="167" y2="167"/>
+            <line x1="167" y1="33" x2="147" y2="53"/>
+            <line x1="53" y1="147" x2="33" y2="167"/>
+          </g>
+        </svg>
+        <!-- Disco solar -->
+        <div id="sun-disc" class="relative w-16 h-16 sm:w-20 sm:h-20 rounded-full"
+             style="background: radial-gradient(circle at 38% 38%, #FFFFFF 0%, #FFF6CC 45%, #FFD166 85%, #FF9E2C 100%); box-shadow: 0 0 40px 12px rgba(255, 224, 130, 0.85), 0 0 90px 30px rgba(255, 170, 60, 0.45);">
+        </div>
+      </div>
+
+      <!-- LUNA -->
+      <div id="moon-wrapper" class="absolute -translate-x-1/2 -translate-y-1/2 will-change-transform" style="left: 50%; top: 50%;">
+        <!-- Halo lunar plateado -->
+        <div id="moon-halo" class="absolute -inset-16 rounded-full pointer-events-none"
+             style="background: radial-gradient(circle, rgba(200,220,255,0.28) 0%, rgba(160,190,245,0.08) 48%, rgba(120,150,220,0) 72%);"></div>
+        <!-- Luna SVG con cráteres y fase lunar dinámica -->
+        <svg id="moon-svg" class="relative w-12 h-12 sm:w-14 sm:h-14 drop-shadow-[0_0_16px_rgba(210,230,255,0.65)]" viewBox="0 0 100 100">
+          <defs>
+            <radialGradient id="moonSurface" cx="35%" cy="35%" r="65%">
+              <stop offset="0%" stop-color="#F8FAFC"/>
+              <stop offset="60%" stop-color="#E2E8F0"/>
+              <stop offset="100%" stop-color="#94A3B8"/>
+            </radialGradient>
+            <clipPath id="moonClip">
+              <circle cx="50" cy="50" r="46"/>
+            </clipPath>
+          </defs>
+          <g clip-path="url(#moonClip)">
+            <!-- Disco iluminado base -->
+            <circle cx="50" cy="50" r="46" fill="url(#moonSurface)"/>
+            <!-- Mares y cráteres lunares sutiles -->
+            <circle cx="36" cy="34" r="9" fill="#CBD5E1" opacity="0.55"/>
+            <circle cx="62" cy="28" r="6" fill="#CBD5E1" opacity="0.45"/>
+            <circle cx="56" cy="58" r="12" fill="#94A3B8" opacity="0.38"/>
+            <circle cx="32" cy="64" r="7" fill="#CBD5E1" opacity="0.5"/>
+            <circle cx="70" cy="48" r="5" fill="#94A3B8" opacity="0.42"/>
+            <circle cx="46" cy="45" r="3.5" fill="#94A3B8" opacity="0.45"/>
+            <circle cx="44" cy="76" r="4.5" fill="#CBD5E1" opacity="0.4"/>
+            <!-- Sombra dinámica de la fase lunar (calculada en JS) -->
+            <path id="moon-phase-shadow" d="" fill="#090E1C" opacity="0.92"/>
+          </g>
+        </svg>
+      </div>
+    </div>
+
+    <!-- 5. Canvas de Nubes Volumétricas en Paralaje -->
+    <canvas id="clouds-canvas" class="absolute inset-0 w-full h-full pointer-events-none"></canvas>
+
+    <!-- 6. Paisaje del Horizonte en Capas (Montañas, Bosque y Lago con Reflejos) -->
+    <div id="landscape" class="absolute inset-x-0 bottom-0 h-[36%] pointer-events-none">
+      
+      <!-- Siluetas de Montañas y Colinas (SVG Responsivo) -->
+      <svg id="mountains-svg" class="w-full h-[64%] block" viewBox="0 0 1440 260" preserveAspectRatio="none">
+        <!-- Cordillera lejana -->
+        <path id="mountain-far" d="M0,260 L0,145 Q130,85 260,130 T540,105 T840,125 T1140,90 T1440,135 L1440,260 Z" fill="#1E293B"/>
+        <!-- Colinas medias -->
+        <path id="mountain-mid" d="M0,260 L0,175 Q190,120 380,170 T760,150 T1120,165 T1440,145 L1440,260 Z" fill="#131B2E"/>
+        <!-- Orilla cercana y bosque de coníferas estilizadas -->
+        <path id="mountain-near" d="M0,260 L0,210 Q240,192 490,212 T980,204 T1440,214 L1440,260 Z" fill="#0B101D"/>
+        <!-- Grupo procedural de siluetas de pinos en la orilla -->
+        <g id="pine-trees" fill="#080C16"></g>
+      </svg>
+
+      <!-- Lago inferior con reflejo dinámico del cielo, sol, luna y ondas -->
+      <div class="relative w-full h-[36%] overflow-hidden">
+        <canvas id="water-canvas" class="w-full h-full block"></canvas>
+      </div>
+    </div>
+
+    <!-- =====================================================================
+         INTERFAZ FLOTANTE (HUD SUPERIOR + PANEL DE CONTROL GLASSMORPHISM)
+         ===================================================================== -->
+    
+    <!-- HUD Superior: Reloj, Fase del Día y Estado -->
+    <header class="absolute top-3 left-3 right-3 sm:top-5 sm:left-6 sm:right-6 flex items-start justify-between gap-3 z-20 pointer-events-none">
+      <!-- Tarjeta de Hora y Fase Atmosférica -->
+      <div class="glass-pill rounded-2xl px-4 py-2.5 sm:px-5 sm:py-3 pointer-events-auto flex items-center gap-3.5 shadow-lg">
+        <div id="phase-icon-badge" class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center bg-white/10 text-amber-300 shrink-0">
+          <!-- Icono dinámico SVG -->
+          <svg id="phase-svg" class="w-5 h-5 sm:w-6 sm:h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="4" fill="currentColor"/>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-baseline gap-2">
+            <span id="hud-clock" class="font-mono-num text-xl sm:text-2xl font-semibold tracking-tight text-white">12:00:00</span>
+            <span id="hud-mode-badge" class="text-[10px] sm:text-xs font-medium uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
+              Tiempo Real
+            </span>
+          </div>
+          <div class="flex items-center gap-2 text-xs sm:text-sm text-white/75 mt-0.5">
+            <span id="hud-phase-name" class="font-medium text-white/95">Mediodía radiante</span>
+            <span class="text-white/35">•</span>
+            <span id="hud-moon-phase" class="text-white/70 truncate max-w-[140px] sm:max-w-none">Luna Gibosa</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Botón colapsar / expandir panel de control -->
+      <button id="toggle-panel-btn" aria-label="Mostrar u ocultar controles"
+              class="glass-pill pointer-events-auto rounded-2xl p-3 sm:px-4 sm:py-3 text-white/90 hover:text-white hover:bg-white/15 active:scale-95 transition flex items-center gap-2 shadow-lg">
+        <svg id="toggle-icon" class="w-5 h-5 transition-transform duration-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <line x1="4" y1="21" x2="4" y2="14"></line>
+          <line x1="4" y1="10" x2="4" y2="3"></line>
+          <line x1="12" y1="21" x2="12" y2="12"></line>
+          <line x1="12" y1="8" x2="12" y2="3"></line>
+          <line x1="20" y1="21" x2="20" y2="16"></line>
+          <line x1="20" y1="12" x2="20" y2="3"></line>
+          <line x1="1" y1="14" x2="7" y2="14"></line>
+          <line x1="9" y1="8" x2="15" y2="8"></line>
+          <line x1="17" y1="16" x2="23" y2="16"></line>
+        </svg>
+        <span class="hidden sm:inline text-xs font-medium tracking-wide">Controles</span>
+      </button>
+    </header>
+
+    <!-- Panel de Control Flotante Inferior (Glassmorphism Colapsable) -->
+    <section id="control-panel"
+             class="glass-panel absolute bottom-3 left-3 right-3 sm:bottom-6 sm:left-1/2 sm:-translate-x-1/2 sm:w-full sm:max-w-2xl rounded-3xl p-4 sm:p-5 z-20 transition-all duration-300 ease-out">
+      
+      <!-- Fila 1: Selector de Modo + Play/Pausa + Velocidades -->
+      <div class="flex flex-wrap items-center justify-between gap-2.5 pb-3.5 border-b border-white/10">
+        
+        <!-- Interruptor Tiempo Real vs Simulación -->
+        <div class="flex items-center bg-black/35 p-1 rounded-xl border border-white/10">
+          <button id="btn-mode-realtime"
+                  class="px-3 py-1.5 rounded-lg text-xs font-medium transition bg-white text-slate-900 shadow-sm">
+            Tiempo Real
+          </button>
+          <button id="btn-mode-sim"
+                  class="px-3 py-1.5 rounded-lg text-xs font-medium transition text-white/75 hover:text-white">
+            Simulación
+          </button>
+        </div>
+
+        <!-- Controles de reproducción y multiplicador de velocidad -->
+        <div class="flex items-center gap-1.5 sm:gap-2">
+          <button id="btn-play-pause" title="Pausar o reanudar simulación"
+                  class="w-9 h-9 rounded-xl bg-white/12 hover:bg-white/20 active:scale-95 border border-white/15 flex items-center justify-center transition">
+            <!-- Icono Pausa -->
+            <svg id="icon-pause" class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
+              <rect x="6" y="4" width="4" height="16" rx="1"/>
+              <rect x="14" y="4" width="4" height="16" rx="1"/>
+            </svg>
+            <!-- Icono Play -->
+            <svg id="icon-play" class="w-4 h-4 hidden" viewBox="0 0 24 24" fill="currentColor">
+              <polygon points="5 3 19 12 5 21 5 3"/>
+            </svg>
+          </button>
+
+          <div class="flex items-center bg-black/35 p-1 rounded-xl border border-white/10 text-xs font-mono-num">
+            <button data-speed="1" class="speed-btn px-2 py-1 rounded-lg text-white/70 hover:text-white transition">1x</button>
+            <button data-speed="60" class="speed-btn px-2 py-1 rounded-lg text-white/70 hover:text-white transition">60x</button>
+            <button data-speed="600" class="speed-btn px-2 py-1 rounded-lg text-white/70 hover:text-white transition">600x</button>
+            <button data-speed="3600" class="speed-btn px-2 py-1 rounded-lg text-white/70 hover:text-white transition">3600x</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Fila 2: Slider de Línea Temporal (00:00 a 23:59) -->
+      <div class="py-3.5 border-b border-white/10">
+        <div class="flex items-center justify-between text-xs text-white/70 mb-2">
+          <span class="font-medium text-white/90">Explorar momento del día</span>
+          <div class="flex items-center gap-2 font-mono-num text-[11px]">
+            <span class="text-amber-300/90">☀ <span id="label-sunrise-badge">07:30</span></span>
+            <span class="text-white/30">|</span>
+            <span class="text-indigo-300/90">☾ <span id="label-sunset-badge">20:00</span></span>
+          </div>
+        </div>
+        <div class="relative flex items-center">
+          <input id="time-slider" type="range" min="0" max="1439" step="1" value="720" aria-label="Selector de hora del día">
+        </div>
+        <div class="flex justify-between text-[10px] font-mono-num text-white/45 mt-1.5">
+          <span>00:00</span>
+          <span>06:00</span>
+          <span>12:00</span>
+          <span>18:00</span>
+          <span>23:59</span>
+        </div>
+      </div>
+
+      <!-- Fila 3: Configuración rápida de Amanecer y Anochecer -->
+      <div class="pt-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div class="flex items-center gap-3 sm:gap-4">
+          <label class="flex items-center gap-2 bg-white/5 px-2.5 py-1.5 rounded-xl border border-white/10">
+            <span class="text-amber-300">🌅 Amanecer</span>
+            <input id="input-sunrise" type="time" value="07:30"
+                   class="bg-transparent font-mono-num text-white font-medium focus:outline-none">
+          </label>
+          <label class="flex items-center gap-2 bg-white/5 px-2.5 py-1.5 rounded-xl border border-white/10">
+            <span class="text-orange-400">🌇 Anochecer</span>
+            <input id="input-sunset" type="time" value="20:00"
+                   class="bg-transparent font-mono-num text-white font-medium focus:outline-none">
+          </label>
+        </div>
+
+        <!-- Accesos rápidos a momentos clave -->
+        <div class="flex items-center gap-1.5 ml-auto">
+          <button id="preset-sunrise" class="px-2.5 py-1.5 rounded-lg bg-white/8 hover:bg-white/15 border border-white/10 text-white/85 transition">Alba</button>
+          <button id="preset-noon" class="px-2.5 py-1.5 rounded-lg bg-white/8 hover:bg-white/15 border border-white/10 text-white/85 transition">Mediodía</button>
+          <button id="preset-sunset" class="px-2.5 py-1.5 rounded-lg bg-white/8 hover:bg-white/15 border border-white/10 text-white/85 transition">Ocaso</button>
+          <button id="preset-midnight" class="px-2.5 py-1.5 rounded-lg bg-white/8 hover:bg-white/15 border border-white/10 text-white/85 transition">Noche</button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    /**
+     * =========================================================================
+     * 1. CONFIGURACIÓN PRINCIPAL (MODIFICA AQUÍ TUS PARÁMETROS INICIALES)
+     * =========================================================================
+     */
+    const CONFIG = {
+      horaAmanecer: "07:30",      // Hora exacta a la que el Sol cruza el horizonte al salir (HH:MM)
+      horaAnochecer: "20:00",     // Hora exacta a la que el Sol se oculta tras el horizonte (HH:MM)
+      velocidadSimulacion: 60,    // Multiplicador inicial en modo simulación (1x, 60x, 600x, 3600x)
+      iniciarEnTiempoReal: true,  // true = sincronizado con reloj del sistema; false = simulación
+      cantidadEstrellas: 260,     // Densidad del campo estelar nocturno
+      cantidadNubes: 7            // Capas de nubes suaves en movimiento
+    };
+
+    /**
+     * =========================================================================
+     * 2. ESTADO GLOBAL DE LA APLICACIÓN
+     * =========================================================================
+     */
+    const state = {
+      isRealtime: CONFIG.iniciarEnTiempoReal,
+      isPaused: false,
+      speed: CONFIG.velocidadSimulacion,
+      // Segundos transcurridos desde las 00:00:00 (0 a 86399.99)
+      currentSeconds: 12 * 3600,
+      sunriseMinutes: parseTimeToMinutes(CONFIG.horaAmanecer),
+      sunsetMinutes: parseTimeToMinutes(CONFIG.horaAnochecer),
+      lastFrameTime: performance.now(),
+      panelCollapsed: false,
+      // Datos calculados en cada fotograma para compartir entre capas
+      sun: { x: 0.5, y: 0.5, altitude: 0, visible: true, progress: 0.5 },
+      moon: { x: 0.5, y: 0.5, altitude: 0, visible: false, phase: 0.5, phaseName: "" },
+      skyPalette: null
+    };
+
+    /**
+     * =========================================================================
+     * 3. REFERENCIAS AL DOM Y LIENZOS CANVAS
+     * =========================================================================
+     */
+    const dom = {
+      skyGradient: document.getElementById('sky-gradient'),
+      horizonGlow: document.getElementById('horizon-glow'),
+      sunWrapper: document.getElementById('sun-wrapper'),
+      sunDisc: document.getElementById('sun-disc'),
+      sunOuterHalo: document.getElementById('sun-outer-halo'),
+      sunRays: document.getElementById('sun-rays'),
+      moonWrapper: document.getElementById('moon-wrapper'),
+      moonHalo: document.getElementById('moon-halo'),
+      moonPhaseShadow: document.getElementById('moon-phase-shadow'),
+      mountainFar: document.getElementById('mountain-far'),
+      mountainMid: document.getElementById('mountain-mid'),
+      mountainNear: document.getElementById('mountain-near'),
+      pineTrees: document.getElementById('pine-trees'),
+      // HUD y Controles
+      hudClock: document.getElementById('hud-clock'),
+      hudModeBadge: document.getElementById('hud-mode-badge'),
+      hudPhaseName: document.getElementById('hud-phase-name'),
+      hudMoonPhase: document.getElementById('hud-moon-phase'),
+      phaseIconBadge: document.getElementById('phase-icon-badge'),
+      phaseSvg: document.getElementById('phase-svg'),
+      togglePanelBtn: document.getElementById('toggle-panel-btn'),
+      controlPanel: document.getElementById('control-panel'),
+      btnModeRealtime: document.getElementById('btn-mode-realtime'),
+      btnModeSim: document.getElementById('btn-mode-sim'),
+      btnPlayPause: document.getElementById('btn-play-pause'),
+      iconPause: document.getElementById('icon-pause'),
+      iconPlay: document.getElementById('icon-play'),
+      speedBtns: document.querySelectorAll('.speed-btn'),
+      timeSlider: document.getElementById('time-slider'),
+      inputSunrise: document.getElementById('input-sunrise'),
+      inputSunset: document.getElementById('input-sunset'),
+      labelSunriseBadge: document.getElementById('label-sunrise-badge'),
+      labelSunsetBadge: document.getElementById('label-sunset-badge'),
+      presetSunrise: document.getElementById('preset-sunrise'),
+      presetNoon: document.getElementById('preset-noon'),
+      presetSunset: document.getElementById('preset-sunset'),
+      presetMidnight: document.getElementById('preset-midnight')
+    };
+
+    const starsCanvas = document.getElementById('stars-canvas');
+    const starsCtx = starsCanvas.getContext('2d');
+    const cloudsCanvas = document.getElementById('clouds-canvas');
+    const cloudsCtx = cloudsCanvas.getContext('2d');
+    const waterCanvas = document.getElementById('water-canvas');
+    const waterCtx = waterCanvas.getContext('2d');
+
+    let viewport = { width: window.innerWidth, height: window.innerHeight, dpr: Math.min(window.devicePixelRatio || 1, 2) };
+
+    /**
+     * =========================================================================
+     * 4. UTILIDADES DE TIEMPO, COLOR Y MATEMÁTICAS
+     * =========================================================================
+     */
+    function parseTimeToMinutes(timeStr) {
+      const [h, m] = timeStr.split(':').map(Number);
+      return (h || 0) * 60 + (m || 0);
+    }
+
+    function formatMinutesToHHMM(totalMinutes) {
+      const mins = ((Math.round(totalMinutes) % 1440) + 1440) % 1440;
+      const h = String(Math.floor(mins / 60)).padStart(2, '0');
+      const m = String(mins % 60).padStart(2, '0');
+      return `${h}:${m}`;
+    }
+
+    function formatSecondsToHHMMSS(totalSeconds) {
+      const secs = ((Math.floor(totalSeconds) % 86400) + 86400) % 86400;
+      const h = String(Math.floor(secs / 3600)).padStart(2, '0');
+      const m = String(Math.floor((secs % 3600) / 60)).padStart(2, '0');
+      const s = String(secs % 60).padStart(2, '0');
+      return `${h}:${m}:${s}`;
+    }
+
+    function clamp(val, min, max) {
+      return Math.max(min, Math.min(max, val));
+    }
+
+    function lerp(a, b, t) {
+      return a + (b - a) * t;
+    }
+
+    function smoothstep(edge0, edge1, x) {
+      const t = clamp((x - edge0) / (edge1 - edge0), 0, 1);
+      return t * t * (3 - 2 * t);
+    }
+
+    function lerpColor(rgb1, rgb2, t) {
+      return [
+        Math.round(lerp(rgb1[0], rgb2[0], t)),
+        Math.round(lerp(rgb1[1], rgb2[1], t)),
+        Math.round(lerp(rgb1[2], rgb2[2], t))
+      ];
+    }
+
+    function rgbStr(rgb, alpha = 1) {
+      return alpha < 1
+        ? `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${alpha.toFixed(3)})`
+        : `rgb(${rgb[0]}, ${rgb[1]}, ${rgb[2]})`;
+    }
+
+    /**
+     * =========================================================================
+     * 5. CÁLCULO DE FASE LUNAR REALISTA SEGÚN LA FECHA ACTUAL
+     * =========================================================================
+     */
+    function calculateMoonPhase(date = new Date()) {
+      // Luna nueva conocida de referencia: 6 de enero de 2000 18:14 UTC
+      const knownNewMoon = Date.UTC(2000, 0, 6, 18, 14, 0);
+      const synodicMonth = 29.53058867 * 24 * 3600 * 1000;
+      const elapsed = date.getTime() - knownNewMoon;
+      const cycle = ((elapsed % synodicMonth) + synodicMonth) % synodicMonth;
+      const phase = cycle / synodicMonth; // 0 = Nueva, 0.25 = Cuarto Creciente, 0.5 = Llena, 0.75 = Menguante
+
+      let name = "Luna Llena";
+      if (phase < 0.03 || phase >= 0.97) name = "Luna Nueva";
+      else if (phase < 0.22) name = "Luna Creciente";
+      else if (phase < 0.28) name = "Cuarto Creciente";
+      else if (phase < 0.47) name = "Gibosa Creciente";
+      else if (phase < 0.53) name = "Luna Llena";
+      else if (phase < 0.72) name = "Gibosa Menguante";
+      else if (phase < 0.78) name = "Cuarto Menguante";
+      else name = "Luna Menguante";
+
+      return { phase, name };
+    }
+
+    function renderMoonPhaseSVG(phase) {
+      // Construye el path SVG de la sombra sobre el disco lunar (centro 50,50, radio 46)
+      const r = 46;
+      const cx = 50, cy = 50;
+      // Iluminación: 0 en nueva (0 o 1), 1 en llena (0.5)
+      const angle = phase * 2 * Math.PI;
+      const rx = Math.cos(angle) * r;
+      const isWaxing = phase < 0.5;
+
+      // Si es luna llena, apenas hay sombra
+      if (Math.abs(phase - 0.5) < 0.02) {
+        dom.moonPhaseShadow.setAttribute('d', '');
+        return;
+      }
+
+      // Arco exterior semicircular + elipse interior del terminador
+      const sweepOuter = isWaxing ? 0 : 1;
+      const sweepInner = phase < 0.25 || (phase >= 0.5 && phase < 0.75) ? 1 : 0;
+      const absRx = Math.max(0.1, Math.abs(rx));
+
+      const d = `M ${cx} ${cy - r}
+                 A ${r} ${r} 0 0 ${sweepOuter} ${cx} ${cy + r}
+                 A ${absRx} ${r} 0 0 ${sweepInner} ${cx} ${cy - r} Z`;
+      dom.moonPhaseShadow.setAttribute('d', d);
+    }
+
+    /**
+     * =========================================================================
+     * 6. PALETAS ATMOSFÉRICAS E INTERPOLACIÓN DE CIELO
+     * =========================================================================
+     * Definimos keyframes atmosféricos según la elevación solar (-1 a +1)
+     * y si es mañana (amanecer) o tarde (ocaso) para lograr tonos únicos.
+     */
+    const SKY_KEYFRAMES = [
+      {
+        alt: -0.55, // Noche cerrada
+        top: [4, 7, 18],
+        mid: [9, 16, 38],
+        horizon: [16, 28, 58],
+        glow: [30, 55, 110],
+        glowAlpha: 0.15,
+        mFar: [12, 18, 34],
+        mMid: [8, 12, 24],
+        mNear: [4, 7, 15],
+        cloudLight: [35, 48, 78],
+        cloudShadow: [12, 18, 34]
+      },
+      {
+        alt: -0.16, // Crepúsculo astronómico / náutico
+        top: [11, 16, 42],
+        mid: [38, 34, 78],
+        horizon: [108, 62, 102],
+        glow: [185, 88, 112],
+        glowAlpha: 0.42,
+        mFar: [24, 22, 48],
+        mMid: [16, 15, 34],
+        mNear: [8, 8, 20],
+        cloudLight: [120, 76, 114],
+        cloudShadow: [32, 26, 56]
+      },
+      {
+        alt: -0.03, // Alba / Pre-amanecer o Crepúsculo civil
+        top: [26, 44, 96],
+        mid: [118, 72, 118],
+        horizon: [242, 122, 92],
+        glow: [255, 136, 76],
+        glowAlpha: 0.72,
+        mFar: [58, 42, 74],
+        mMid: [36, 26, 52],
+        mNear: [16, 12, 28],
+        cloudLight: [255, 154, 118],
+        cloudShadow: [86, 56, 92]
+      },
+      {
+        alt: 0.04, // Horizonte exacto: Amanecer / Atardecer dorado-carmesí
+        top: [42, 92, 168],
+        mid: [186, 124, 126],
+        horizon: [255, 168, 94],
+        glow: [255, 186, 96],
+        glowAlpha: 0.85,
+        mFar: [84, 66, 98],
+        mMid: [52, 42, 68],
+        mNear: [22, 18, 34],
+        cloudLight: [255, 208, 152],
+        cloudShadow: [132, 92, 112]
+      },
+      {
+        alt: 0.22, // Golden Hour / Mañana temprana o Tarde dorada
+        top: [46, 126, 214],
+        mid: [124, 182, 236],
+        horizon: [248, 224, 184],
+        glow: [255, 226, 162],
+        glowAlpha: 0.48,
+        mFar: [86, 114, 152],
+        mMid: [54, 76, 108],
+        mNear: [24, 38, 58],
+        cloudLight: [255, 244, 222],
+        cloudShadow: [168, 178, 202]
+      },
+      {
+        alt: 0.65, // Mediodía pleno
+        top: [26, 108, 208],
+        mid: [88, 172, 242],
+        horizon: [186, 228, 252],
+        glow: [235, 248, 255],
+        glowAlpha: 0.3,
+        mFar: [82, 124, 172],
+        mMid: [48, 84, 126],
+        mNear: [20, 44, 72],
+        cloudLight: [255, 255, 255],
+        cloudShadow: [184, 204, 226]
+      }
+    ];
+
+    function computeSkyPalette(sunAltitude, isEvening) {
+      // Encontrar los dos keyframes entre los que se encuentra sunAltitude
+      let k0 = SKY_KEYFRAMES[0];
+      let k1 = SKY_KEYFRAMES[SKY_KEYFRAMES.length - 1];
+
+      if (sunAltitude <= k0.alt) {
+        k1 = k0;
+      } else if (sunAltitude >= k1.alt) {
+        k0 = k1;
+      } else {
+        for (let i = 0; i < SKY_KEYFRAMES.length - 1; i++) {
+          if (sunAltitude >= SKY_KEYFRAMES[i].alt && sunAltitude <= SKY_KEYFRAMES[i + 1].alt) {
+            k0 = SKY_KEYFRAMES[i];
+            k1 = SKY_KEYFRAMES[i + 1];
+            break;
+          }
+        }
+      }
+
+      const range = k1.alt - k0.alt;
+      const t = range > 0 ? smoothstep(0, 1, (sunAltitude - k0.alt) / range) : 0;
+
+      const palette = {
+        top: lerpColor(k0.top, k1.top, t),
+        mid: lerpColor(k0.mid, k1.mid, t),
+        horizon: lerpColor(k0.horizon, k1.horizon, t),
+        glow: lerpColor(k0.glow, k1.glow, t),
+        glowAlpha: lerp(k0.glowAlpha, k1.glowAlpha, t),
+        mFar: lerpColor(k0.mFar, k1.mFar, t),
+        mMid: lerpColor(k0.mMid, k1.mMid, t),
+        mNear: lerpColor(k0.mNear, k1.mNear, t),
+        cloudLight: lerpColor(k0.cloudLight, k1.cloudLight, t),
+        cloudShadow: lerpColor(k0.cloudShadow, k1.cloudShadow, t)
+      };
+
+      // Matiz carmesí/púrpura extra durante el ocaso vespertino (atardecer)
+      if (isEvening && sunAltitude > -0.18 && sunAltitude < 0.16) {
+        const sunsetFactor = 1 - Math.abs(sunAltitude - 0.01) / 0.17;
+        const w = clamp(sunsetFactor, 0, 1) * 0.42;
+        palette.mid = lerpColor(palette.mid, [145, 52, 96], w);
+        palette.horizon = lerpColor(palette.horizon, [245, 78, 62], w);
+        palette.glow = lerpColor(palette.glow, [255, 92, 64], w);
+      }
+
+      return palette;
+    }
+
+    /**
+     * =========================================================================
+     * 7. GENERACIÓN DE RECURSOS PROCEDURALES (ESTRELLAS, NUBES Y PINOS)
+     * =========================================================================
+     */
+    let stars = [];
+    let shootingStars = [];
+    let clouds = [];
+
+    function initStars() {
+      stars = [];
+      for (let i = 0; i < CONFIG.cantidadEstrellas; i++) {
+        const isBright = Math.random() < 0.14;
+        stars.push({
+          x: Math.random(),
+          y: Math.random() * 0.72, // Solo por encima del horizonte
+          radius: isBright ? lerp(1.3, 2.3, Math.random()) : lerp(0.5, 1.3, Math.random()),
+          baseAlpha: isBright ? lerp(0.75, 1.0, Math.random()) : lerp(0.3, 0.8, Math.random()),
+          twinkleSpeed: lerp(0.8, 3.2, Math.random()),
+          twinklePhase: Math.random() * Math.PI * 2,
+          tint: Math.random() < 0.25 ? '#CBE0FF' : (Math.random() < 0.15 ? '#FFE8C8' : '#FFFFFF')
+        });
+      }
+    }
+
+    function initClouds() {
+      clouds = [];
+      for (let i = 0; i < CONFIG.cantidadNubes; i++) {
+        const layer = i % 3; // 0 = lejana, 1 = media, 2 = cercana
+        const puffs = [];
+        const puffCount = 5 + Math.floor(Math.random() * 5);
+        for (let p = 0; p < puffCount; p++) {
+          puffs.push({
+            dx: (p - puffCount / 2) * lerp(26, 44, Math.random()),
+            dy: (Math.random() - 0.5) * 16,
+            r: lerp(24, 52, Math.random()) * (1 - layer * 0.12)
+          });
+        }
+        clouds.push({
+          x: Math.random() * 1.4 - 0.2,
+          y: lerp(0.12, 0.48, Math.random()),
+          speed: lerp(0.0025, 0.007, (layer + 1) / 3),
+          scale: lerp(0.75, 1.35, (layer + 1) / 3),
+          opacity: lerp(0.35, 0.72, (layer + 1) / 3),
+          puffs
+        });
+      }
+    }
+
+    function generatePineTrees() {
+      // Genera siluetas orgánicas de pinos a lo largo de la orilla del lago
+      let d = '';
+      const count = 68;
+      for (let i = 0; i <= count; i++) {
+        const x = (i / count) * 1440 + (Math.sin(i * 17.3) * 8);
+        const baseY = 214 + Math.sin(x * 0.006) * 8;
+        const h = 16 + Math.abs(Math.sin(i * 29.1)) * 22;
+        const w = h * 0.42;
+        // Tres niveles de copa por pino
+        d += `M${x.toFixed(1)},${(baseY - h).toFixed(1)} ` +
+             `L${(x - w * 0.55).toFixed(1)},${(baseY - h * 0.55).toFixed(1)} ` +
+             `L${(x - w * 0.25).toFixed(1)},${(baseY - h * 0.55).toFixed(1)} ` +
+             `L${(x - w * 0.8).toFixed(1)},${(baseY - h * 0.25).toFixed(1)} ` +
+             `L${(x - w * 0.35).toFixed(1)},${(baseY - h * 0.25).toFixed(1)} ` +
+             `L${(x - w).toFixed(1)},${(baseY + 4).toFixed(1)} ` +
+             `L${(x + w).toFixed(1)},${(baseY + 4).toFixed(1)} ` +
+             `L${(x + w * 0.35).toFixed(1)},${(baseY - h * 0.25).toFixed(1)} ` +
+             `L${(x + w * 0.8).toFixed(1)},${(baseY - h * 0.25).toFixed(1)} ` +
+             `L${(x + w * 0.25).toFixed(1)},${(baseY - h * 0.55).toFixed(1)} ` +
+             `L${(x + w * 0.55).toFixed(1)},${(baseY - h * 0.55).toFixed(1)} Z `;
+      }
+      const pathEl = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      pathEl.setAttribute('d', d);
+      dom.pineTrees.innerHTML = '';
+      dom.pineTrees.appendChild(pathEl);
+    }
+
+    /**
+     * =========================================================================
+     * 8. CÁLCULO DE TRAYECTORIA CELESTE (SOL Y LUNA)
+     * =========================================================================
+     * El horizonte visual del lago/montañas se sitúa al 76% de la altura de pantalla.
+     * Exactamente a `horaAmanecer`, el Sol cruza Y = 0.76 subiendo.
+     * Exactamente a `horaAnochecer`, el Sol cruza Y = 0.76 bajando.
+     */
+    function updateCelestialBodies() {
+      const currentMinutes = state.currentSeconds / 60;
+      const sr = state.sunriseMinutes;
+      let ss = state.sunsetMinutes;
+
+      // Asegurar coherencia si el usuario configura anochecer después de medianoche o antes
+      if (ss <= sr) ss = sr + 60;
+
+      const dayDuration = ss - sr;
+      const nightDuration = 1440 - dayDuration;
+      const horizonY = 0.76; // Posición vertical del horizonte en la pantalla (0 = arriba, 1 = abajo)
+      // Altura máxima del arco adaptada a pantallas panorámicas o verticales
+      const isPortrait = viewport.height > viewport.width;
+      const arcAmplitude = isPortrait ? 0.46 : 0.56;
+
+      // --- CÁLCULO SOLAR ---
+      let sunProgress; // 0 = amanecer, 0.5 = cenit, 1 = anochecer
+      if (currentMinutes >= sr && currentMinutes <= ss) {
+        sunProgress = (currentMinutes - sr) / dayDuration;
+      } else {
+        // Tiempo nocturno mapeado de 1 a 2 para continuidad en el seno
+        const minsSinceSunset = currentMinutes > ss
+          ? currentMinutes - ss
+          : (1440 - ss) + currentMinutes;
+        sunProgress = 1 + (minsSinceSunset / nightDuration);
+      }
+
+      // Ángulo sinusoidal: 0 en amanecer, PI/2 en mediodía, PI en anochecer, 3PI/2 en medianoche
+      const sunAngle = sunProgress * Math.PI;
+      const sunAltitude = Math.sin(sunAngle); // +1 en cenit, 0 en horizonte, -1 en nadir
+
+      // Posición horizontal: de izquierda (12%) a derecha (88%) durante el día
+      const dayCycleCos = -Math.cos(sunAngle); // -1 al amanecer, +1 al anochecer
+      const sunX = 0.5 + dayCycleCos * (isPortrait ? 0.38 : 0.40);
+      const sunY = horizonY - sunAltitude * arcAmplitude;
+
+      const midDay = sr + dayDuration / 2;
+      const isEvening = currentMinutes >= midDay;
+
+      state.sun = {
+        x: sunX,
+        y: sunY,
+        altitude: sunAltitude,
+        visible: sunAltitude > -0.15,
+        isEvening
+      };
+
+      // --- CÁLCULO LUNAR (TRAYECTORIA OPUESTA AL SOL) ---
+      let moonProgress; // 0 = salida de luna (anochecer), 0.5 = cenit nocturno, 1 = puesta (amanecer)
+      if (currentMinutes >= ss || currentMinutes <= sr) {
+        const minsSinceSunset = currentMinutes >= ss
+          ? currentMinutes - ss
+          : (1440 - ss) + currentMinutes;
+        moonProgress = minsSinceSunset / nightDuration;
+      } else {
+        moonProgress = 1 + ((currentMinutes - sr) / dayDuration);
+      }
+
+      const moonAngle = moonProgress * Math.PI;
+      const moonAltitude = Math.sin(moonAngle);
+      const moonX = 0.5 - Math.cos(moonAngle) * (isPortrait ? 0.36 : 0.38);
+      const moonY = horizonY - moonAltitude * (arcAmplitude * 0.92);
+
+      state.moon.x = moonX;
+      state.moon.y = moonY;
+      state.moon.altitude = moonAltitude;
+      state.moon.visible = moonAltitude > -0.12;
+    }
+
+    /**
+     * =========================================================================
+     * 9. RENDERIZADO DE ESTRELLAS, NUBES Y REFLEJOS EN EL AGUA
+     * =========================================================================
+     */
+    function renderStars(nowSec) {
+      const w = viewport.width;
+      const h = viewport.height;
+      starsCtx.clearRect(0, 0, w, h);
+
+      // Visibilidad de estrellas según altura del sol: aparecen por debajo de altitud 0.03
+      const starVisibility = smoothstep(0.03, -0.22, state.sun.altitude);
+      if (starVisibility <= 0.01) return;
+
+      // Vía Láctea sutil diagonal en noches muy oscuras
+      if (starVisibility > 0.35) {
+        starsCtx.save();
+        starsCtx.translate(w * 0.5, h * 0.32);
+        starsCtx.rotate(-0.38);
+        const milkyGrad = starsCtx.createLinearGradient(0, -h * 0.16, 0, h * 0.16);
+        milkyGrad.addColorStop(0, 'rgba(130, 165, 235, 0)');
+        milkyGrad.addColorStop(0.5, `rgba(155, 185, 250, ${(starVisibility * 0.075).toFixed(3)})`);
+        milkyGrad.addColorStop(1, 'rgba(130, 165, 235, 0)');
+        starsCtx.fillStyle = milkyGrad;
+        starsCtx.fillRect(-w, -h * 0.16, w * 2, h * 0.32);
+        starsCtx.restore();
+      }
+
+      // Estrellas individuales con parpadeo
+      for (let i = 0; i < stars.length; i++) {
+        const s = stars[i];
+        const twinkle = 0.65 + 0.35 * Math.sin(nowSec * s.twinkleSpeed + s.twinklePhase);
+        const alpha = s.baseAlpha * twinkle * starVisibility;
+        if (alpha <= 0.02) continue;
+
+        starsCtx.globalAlpha = alpha;
+        starsCtx.fillStyle = s.tint;
+        starsCtx.beginPath();
+        starsCtx.arc(s.x * w, s.y * h, s.radius, 0, Math.PI * 2);
+        starsCtx.fill();
+      }
+
+      // Estrellas fugaces ocasionales de noche
+      if (starVisibility > 0.7 && shootingStars.length < 2 && Math.random() < 0.008) {
+        shootingStars.push({
+          x: Math.random() * w * 0.8 + w * 0.1,
+          y: Math.random() * h * 0.3 + h * 0.05,
+          vx: (Math.random() < 0.5 ? 1 : -1) * lerp(380, 620, Math.random()),
+          vy: lerp(140, 260, Math.random()),
+          life: 0,
+          maxLife: lerp(0.55, 0.9, Math.random())
+        });
+      }
+
+      for (let i = shootingStars.length - 1; i >= 0; i--) {
+        const st = shootingStars[i];
+        st.life += 0.016;
+        if (st.life >= st.maxLife) {
+          shootingStars.splice(i, 1);
+          continue;
+        }
+        const progress = st.life / st.maxLife;
+        const alpha = Math.sin(progress * Math.PI) * starVisibility;
+        const curX = st.x + st.vx * st.life;
+        const curY = st.y + st.vy * st.life;
+        const tailX = curX - st.vx * 0.14;
+        const tailY = curY - st.vy * 0.14;
+
+        const grad = starsCtx.createLinearGradient(curX, curY, tailX, tailY);
+        grad.addColorStop(0, `rgba(255, 255, 255, ${alpha.toFixed(3)})`);
+        grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+
+        starsCtx.globalAlpha = 1;
+        starsCtx.strokeStyle = grad;
+        starsCtx.lineWidth = 1.8;
+        starsCtx.beginPath();
+        starsCtx.moveTo(curX, curY);
+        starsCtx.lineTo(tailX, tailY);
+        starsCtx.stroke();
+      }
+      starsCtx.globalAlpha = 1;
+    }
+
+    function renderClouds(dtSec) {
+      const w = viewport.width;
+      const h = viewport.height;
+      cloudsCtx.clearRect(0, 0, w, h);
+
+      const pal = state.skyPalette;
+      if (!pal) return;
+
+      // Velocidad visual modulada ligeramente por la simulación sin volverse caótica
+      const speedFactor = state.isPaused ? 0 : Math.min(8, 1 + Math.log10(Math.max(1, state.speed)) * 1.4);
+
+      for (let i = 0; i < clouds.length; i++) {
+        const c = clouds[i];
+        c.x += c.speed * dtSec * speedFactor;
+        if (c.x > 1.25) c.x = -0.25;
+
+        const cx = c.x * w;
+        const cy = c.y * h;
+
+        cloudsCtx.save();
+        cloudsCtx.translate(cx, cy);
+        cloudsCtx.scale(c.scale, c.scale);
+
+        // Dibujar cada cúmulo de la nube con iluminación superior y sombra inferior
+        for (let p = 0; p < c.puffs.length; p++) {
+          const puff = c.puffs[p];
+          const grad = cloudsCtx.createRadialGradient(
+            puff.dx, puff.dy - puff.r * 0.25, puff.r * 0.1,
+            puff.dx, puff.dy + puff.r * 0.15, puff.r
+          );
+          grad.addColorStop(0, rgbStr(pal.cloudLight, c.opacity));
+          grad.addColorStop(0.65, rgbStr(lerpColor(pal.cloudLight, pal.cloudShadow, 0.45), c.opacity * 0.85));
+          grad.addColorStop(1, rgbStr(pal.cloudShadow, 0));
+
+          cloudsCtx.fillStyle = grad;
+          cloudsCtx.beginPath();
+          cloudsCtx.arc(puff.dx, puff.dy, puff.r, 0, Math.PI * 2);
+          cloudsCtx.fill();
+        }
+        cloudsCtx.restore();
+      }
+    }
+
+    function renderWaterReflection(nowSec) {
+      const rect = waterCanvas.getBoundingClientRect();
+      const w = rect.width;
+      const h = rect.height;
+      if (w <= 0 || h <= 0) return;
+
+      const pal = state.skyPalette;
+      if (!pal) return;
+
+      // Base del agua reflejando el gradiente del cielo oscurecido
+      const waterGrad = waterCtx.createLinearGradient(0, 0, 0, h);
+      waterGrad.addColorStop(0, rgbStr(lerpColor(pal.horizon, pal.mNear, 0.45)));
+      waterGrad.addColorStop(0.45, rgbStr(lerpColor(pal.mid, [6, 12, 24], 0.65)));
+      waterGrad.addColorStop(1, rgbStr(lerpColor(pal.top, [3, 6, 14], 0.82)));
+
+      waterCtx.fillStyle = waterGrad;
+      waterCtx.fillRect(0, 0, w, h);
+
+      // Reflejo especular en el agua del Sol o de la Luna
+      const sunActive = state.sun.altitude > -0.08;
+      const body = sunActive ? state.sun : state.moon;
+      const bodyAlpha = sunActive
+        ? smoothstep(-0.08, 0.15, state.sun.altitude) * 0.65
+        : smoothstep(-0.05, 0.2, state.moon.altitude) * 0.35;
+
+      if (bodyAlpha > 0.01) {
+        const refX = body.x * w;
+        const refColor = sunActive
+          ? (state.sun.altitude < 0.18 ? [255, 165, 85] : [255, 244, 200])
+          : [195, 218, 255];
+
+        // Columna de destellos ondulantes sobre el lago
+        const bands = 22;
+        for (let i = 0; i < bands; i++) {
+          const prog = i / bands; // 0 cerca del horizonte, 1 cerca del espectador
+          const y = prog * h;
+          const waveOffset = Math.sin(nowSec * 2.4 + i * 1.3) * (4 + prog * 14);
+          const bandWidth = (18 + prog * 55) * (0.7 + 0.3 * Math.sin(nowSec * 3.1 + i * 2.1));
+          const bandHeight = Math.max(1.5, (h / bands) * 0.55);
+          const alpha = bodyAlpha * (1 - prog * 0.72);
+
+          waterCtx.fillStyle = rgbStr(refColor, alpha);
+          waterCtx.beginPath();
+          waterCtx.ellipse(refX + waveOffset, y + 2, bandWidth, bandHeight, 0, 0, Math.PI * 2);
+          waterCtx.fill();
+        }
+      }
+
+      // Sutiles líneas horizontales de ondas en el lago
+      waterCtx.strokeStyle = 'rgba(255, 255, 255, 0.05)';
+      waterCtx.lineWidth = 1;
+      for (let r = 1; r <= 6; r++) {
+        const ry = (r / 7) * h;
+        const shift = Math.sin(nowSec * 1.2 + r) * 12;
+        waterCtx.beginPath();
+        waterCtx.moveTo(0, ry);
+        waterCtx.quadraticCurveTo(w * 0.5 + shift, ry + 1.5, w, ry);
+        waterCtx.stroke();
+      }
+    }
+
+    /**
+     * =========================================================================
+     * 10. ACTUALIZACIÓN DE DOM, ESTILOS Y HUD
+     * =========================================================================
+     */
+    function updateSceneDOM() {
+      const pal = state.skyPalette;
+      const sun = state.sun;
+      const moon = state.moon;
+
+      // 1. Gradiente principal del cielo
+      dom.skyGradient.style.background = `linear-gradient(180deg,
+        ${rgbStr(pal.top)} 0%,
+        ${rgbStr(pal.mid)} 52%,
+        ${rgbStr(pal.horizon)} 82%,
+        ${rgbStr(pal.mNear)} 100%)`;
+
+      // 2. Resplandor atmosférico centrado en la posición del sol (o luna)
+      const glowX = (sun.altitude > -0.2 ? sun.x : moon.x) * 100;
+      const glowY = clamp((sun.altitude > -0.2 ? sun.y : moon.y) * 100, 15, 82);
+      dom.horizonGlow.style.background = `radial-gradient(circle at ${glowX.toFixed(1)}% ${glowY.toFixed(1)}%,
+        ${rgbStr(pal.glow, pal.glowAlpha)} 0%,
+        ${rgbStr(pal.glow, pal.glowAlpha * 0.35)} 34%,
+        rgba(0,0,0,0) 68%)`;
+
+      // 3. Posición y apariencia del Sol
+      dom.sunWrapper.style.left = `${(sun.x * 100).toFixed(2)}%`;
+      dom.sunWrapper.style.top = `${(sun.y * 100).toFixed(2)}%`;
+      const sunOpacity = smoothstep(-0.14, -0.01, sun.altitude);
+      dom.sunWrapper.style.opacity = sunOpacity.toFixed(3);
+
+      // Tamaño y tonalidad solar: más grande y rojizo/naranja cerca del horizonte
+      const horizonProximity = 1 - clamp(Math.abs(sun.altitude) / 0.35, 0, 1);
+      const sunScale = 1 + horizonProximity * 0.24;
+      dom.sunDisc.style.transform = `scale(${sunScale.toFixed(3)})`;
+
+      const coreColor = lerpColor([255, 252, 235], [255, 195, 110], horizonProximity);
+      const edgeColor = lerpColor([255, 196, 70], [245, 72, 32], horizonProximity);
+      dom.sunDisc.style.background = `radial-gradient(circle at 38% 38%,
+        #FFFFFF 0%,
+        ${rgbStr(coreColor)} 48%,
+        ${rgbStr(edgeColor)} 100%)`;
+      dom.sunDisc.style.boxShadow = `0 0 42px 12px ${rgbStr(edgeColor, 0.78)}, 0 0 95px 32px ${rgbStr(edgeColor, 0.42)}`;
+      dom.sunRays.style.opacity = (clamp(sun.altitude * 1.4, 0.12, 0.48)).toFixed(2);
+
+      // 4. Posición y opacidad de la Luna
+      dom.moonWrapper.style.left = `${(moon.x * 100).toFixed(2)}%`;
+      dom.moonWrapper.style.top = `${(moon.y * 100).toFixed(2)}%`;
+      // La luna se desvanece suavemente durante el día pleno
+      const dayFade = smoothstep(0.28, -0.05, sun.altitude);
+      const moonHorizFade = smoothstep(-0.10, 0.04, moon.altitude);
+      dom.moonWrapper.style.opacity = (dayFade * moonHorizFade * 0.95).toFixed(3);
+
+      // 5. Colores de las montañas
+      dom.mountainFar.setAttribute('fill', rgbStr(pal.mFar));
+      dom.mountainMid.setAttribute('fill', rgbStr(pal.mMid));
+      dom.mountainNear.setAttribute('fill', rgbStr(pal.mNear));
+      dom.pineTrees.setAttribute('fill', rgbStr(lerpColor(pal.mNear, [2, 4, 10], 0.45)));
+
+      // 6. Actualizar textos e indicadores del HUD
+      dom.hudClock.textContent = formatSecondsToHHMMSS(state.currentSeconds);
+      const sliderVal = Math.floor(state.currentSeconds / 60) % 1440;
+      if (document.activeElement !== dom.timeSlider) {
+        dom.timeSlider.value = sliderVal;
+      }
+
+      const phaseInfo = getAtmosphericPhaseLabel(sun.altitude, sun.isEvening);
+      dom.hudPhaseName.textContent = phaseInfo.label;
+      dom.phaseIconBadge.style.color = phaseInfo.accent;
+    }
+
+    function getAtmosphericPhaseLabel(alt, isEvening) {
+      if (alt < -0.22) return { label: "Noche cerrada", accent: "#93C5FD" };
+      if (alt < -0.04) {
+        return isEvening
+          ? { label: "Crepúsculo vespertino", accent: "#F472B6" }
+          : { label: "Alba · Pre-amanecer", accent: "#C084FC" };
+      }
+      if (alt < 0.08) {
+        return isEvening
+          ? { label: "Atardecer · Ocaso", accent: "#FB923C" }
+          : { label: "Amanecer dorado", accent: "#FBBF24" };
+      }
+      if (alt < 0.25) {
+        return isEvening
+          ? { label: "Hora dorada vespertina", accent: "#FDBA74" }
+          : { label: "Mañana luminosa", accent: "#FDE047" };
+      }
+      return { label: "Día pleno · Cenit solar", accent: "#FEF08A" };
+    }
+
+    /**
+     * =========================================================================
+     * 11. BUCLE PRINCIPAL DE ANIMACIÓN
+     * =========================================================================
+     */
+    function animate(nowMs) {
+      const dtSec = Math.min((nowMs - state.lastFrameTime) / 1000, 0.1);
+      state.lastFrameTime = nowMs;
+
+      if (state.isRealtime) {
+        const now = new Date();
+        state.currentSeconds =
+          now.getHours() * 3600 +
+          now.getMinutes() * 60 +
+          now.getSeconds() +
+          now.getMilliseconds() / 1000;
+      } else if (!state.isPaused) {
+        state.currentSeconds = (state.currentSeconds + dtSec * state.speed) % 86400;
+      }
+
+      updateCelestialBodies();
+      state.skyPalette = computeSkyPalette(state.sun.altitude, state.sun.isEvening);
+
+      const nowSec = nowMs / 1000;
+      renderStars(nowSec);
+      renderClouds(dtSec);
+      renderWaterReflection(nowSec);
+      updateSceneDOM();
+
+      requestAnimationFrame(animate);
+    }
+
+    /**
+     * =========================================================================
+     * 12. MANEJO DE INTERACCIONES Y REDIMENSIONADO RESPONSIVE
+     * =========================================================================
+     */
+    function resizeCanvases() {
+      viewport.width = window.innerWidth;
+      viewport.height = window.innerHeight;
+      viewport.dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+      // Stars & Clouds
+      [starsCanvas, cloudsCanvas].forEach(canvas => {
+        canvas.width = viewport.width * viewport.dpr;
+        canvas.height = viewport.height * viewport.dpr;
+        const ctx = canvas.getContext('2d');
+        ctx.setTransform(viewport.dpr, 0, 0, viewport.dpr, 0, 0);
+      });
+
+      // Water Canvas
+      const wRect = waterCanvas.getBoundingClientRect();
+      waterCanvas.width = Math.max(1, Math.floor(wRect.width * viewport.dpr));
+      waterCanvas.height = Math.max(1, Math.floor(wRect.height * viewport.dpr));
+      waterCtx.setTransform(viewport.dpr, 0, 0, viewport.dpr, 0, 0);
+    }
+
+    function setMode(realtime) {
+      state.isRealtime = realtime;
+      if (realtime) {
+        state.isPaused = false;
+        dom.btnModeRealtime.className = "px-3 py-1.5 rounded-lg text-xs font-medium transition bg-white text-slate-900 shadow-sm";
+        dom.btnModeSim.className = "px-3 py-1.5 rounded-lg text-xs font-medium transition text-white/75 hover:text-white";
+        dom.hudModeBadge.textContent = "Tiempo Real";
+        dom.hudModeBadge.className = "text-[10px] sm:text-xs font-medium uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30";
+      } else {
+        dom.btnModeSim.className = "px-3 py-1.5 rounded-lg text-xs font-medium transition bg-white text-slate-900 shadow-sm";
+        dom.btnModeRealtime.className = "px-3 py-1.5 rounded-lg text-xs font-medium transition text-white/75 hover:text-white";
+        dom.hudModeBadge.textContent = state.isPaused ? "Pausado" : `Simulación ${state.speed}x`;
+        dom.hudModeBadge.className = "text-[10px] sm:text-xs font-medium uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/30";
+      }
+      updatePlayPauseUI();
+    }
+
+    function updatePlayPauseUI() {
+      if (state.isPaused && !state.isRealtime) {
+        dom.iconPause.classList.add('hidden');
+        dom.iconPlay.classList.remove('hidden');
+      } else {
+        dom.iconPause.classList.remove('hidden');
+        dom.iconPlay.classList.add('hidden');
+      }
+    }
+
+    function updateSpeedButtonsUI() {
+      dom.speedBtns.forEach(btn => {
+        const sp = Number(btn.dataset.speed);
+        if (sp === state.speed) {
+          btn.className = "speed-btn px-2 py-1 rounded-lg bg-white/20 text-white font-semibold transition";
+        } else {
+          btn.className = "speed-btn px-2 py-1 rounded-lg text-white/70 hover:text-white transition";
+        }
+      });
+      if (!state.isRealtime && !state.isPaused) {
+        dom.hudModeBadge.textContent = `Simulación ${state.speed}x`;
+      }
+    }
+
+    function bindEvents() {
+      window.addEventListener('resize', resizeCanvases);
+
+      // Colapsar / expandir panel
+      dom.togglePanelBtn.addEventListener('click', () => {
+        state.panelCollapsed = !state.panelCollapsed;
+        if (state.panelCollapsed) {
+          dom.controlPanel.classList.add('opacity-0', 'translate-y-8', 'pointer-events-none');
+        } else {
+          dom.controlPanel.classList.remove('opacity-0', 'translate-y-8', 'pointer-events-none');
+        }
+      });
+
+      // Modos
+      dom.btnModeRealtime.addEventListener('click', () => setMode(true));
+      dom.btnModeSim.addEventListener('click', () => {
+        state.isPaused = false;
+        setMode(false);
+      });
+
+      // Play / Pausa
+      dom.btnPlayPause.addEventListener('click', () => {
+        if (state.isRealtime) {
+          state.isPaused = true;
+          setMode(false);
+        } else {
+          state.isPaused = !state.isPaused;
+          dom.hudModeBadge.textContent = state.isPaused ? "Pausado" : `Simulación ${state.speed}x`;
+          updatePlayPauseUI();
+        }
+      });
+
+      // Botones de velocidad
+      dom.speedBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.speed = Number(btn.dataset.speed);
+          state.isPaused = false;
+          setMode(false);
+          updateSpeedButtonsUI();
+        });
+      });
+
+      // Slider manual de hora
+      dom.timeSlider.addEventListener('input', (e) => {
+        const mins = Number(e.target.value);
+        state.currentSeconds = mins * 60;
+        if (state.isRealtime) {
+          state.isPaused = true;
+          setMode(false);
+        }
+      });
+
+      // Inputs de Amanecer y Anochecer
+      dom.inputSunrise.addEventListener('change', (e) => {
+        if (!e.target.value) return;
+        state.sunriseMinutes = parseTimeToMinutes(e.target.value);
+        dom.labelSunriseBadge.textContent = e.target.value;
+      });
+
+      dom.inputSunset.addEventListener('change', (e) => {
+        if (!e.target.value) return;
+        state.sunsetMinutes = parseTimeToMinutes(e.target.value);
+        dom.labelSunsetBadge.textContent = e.target.value;
+      });
+
+      // Presets rápidos
+      const jumpToMinutes = (mins) => {
+        state.currentSeconds = ((mins % 1440) + 1440) % 1440 * 60;
+        state.isPaused = true;
+        setMode(false);
+      };
+
+      dom.presetSunrise.addEventListener('click', () => jumpToMinutes(state.sunriseMinutes));
+      dom.presetNoon.addEventListener('click', () => {
+        const mid = (state.sunriseMinutes + state.sunsetMinutes) / 2;
+        jumpToMinutes(mid);
+      });
+      dom.presetSunset.addEventListener('click', () => jumpToMinutes(state.sunsetMinutes));
+      dom.presetMidnight.addEventListener('click', () => jumpToMinutes(0));
+    }
+
+    /**
+     * =========================================================================
+     * 13. INICIALIZACIÓN DE LA APLICACIÓN
+     * =========================================================================
+     */
+    function init() {
+      // Sincronizar inputs con CONFIG inicial
+      dom.inputSunrise.value = CONFIG.horaAmanecer;
+      dom.inputSunset.value = CONFIG.horaAnochecer;
+      dom.labelSunriseBadge.textContent = CONFIG.horaAmanecer;
+      dom.labelSunsetBadge.textContent = CONFIG.horaAnochecer;
+
+      // Calcular y dibujar fase lunar real de hoy
+      const moonInfo = calculateMoonPhase(new Date());
+      state.moon.phase = moonInfo.phase;
+      state.moon.phaseName = moonInfo.name;
+      dom.hudMoonPhase.textContent = moonInfo.name;
+      renderMoonPhaseSVG(moonInfo.phase);
+
+      // Generar elementos visuales y ajustar lienzos
+      initStars();
+      initClouds();
+      generatePineTrees();
+      resizeCanvases();
+
+      // Configurar estado inicial de UI y eventos
+      setMode(CONFIG.iniciarEnTiempoReal);
+      updateSpeedButtonsUI();
+      bindEvents();
+
+      // Arrancar ciclo de renderizado
+      state.lastFrameTime = performance.now();
+      requestAnimationFrame(animate);
+    }
+
+    window.addEventListener('DOMContentLoaded', init);
+  </script>
+</body>
+</html>
